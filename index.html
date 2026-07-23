@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EB SmartInventory — Inventory, Sales & Operations in One Ledger</title>
+  <meta name="description" content="EB SmartInventory brings stock, sales and suppliers into one live ledger built for real retail speed." />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --ink: #12181F;
+      --ink-2: #1B222C;
+      --ink-soft: #9AA5B1;
+      --paper: #F8F5EE;
+      --paper-dim: #EFEAE0;
+      --paper-line: rgba(18, 24, 31, 0.10);
+      --gold: #D6A438;
+      --gold-dark: #B5872A;
+      --forest: #1F5F4E;
+      --forest-soft: #E4EFEA;
+      --rust: #B0402F;
+      --rust-soft: #F6E7E3;
+      --muted: #6B7280;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-display {
+      font-family: 'Fraunces', serif;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    ::selection {
+      background: var(--gold);
+      color: var(--ink);
+    }
+
+    /* ---------- Barcode divider motif ---------- */
+    .barcode {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      height: 22px;
+      opacity: .5;
+    }
+
+    .barcode span {
+      display: block;
+      background: currentColor;
+    }
+
+    .barcode.light {
+      color: var(--ink);
+    }
+
+    .barcode.dark {
+      color: var(--paper);
+    }
+
+    /* ---------- Ticket / ledger card signature ---------- */
+    .ticket {
+      position: relative;
+      background: var(--card-bg, var(--paper));
+      border: 1px solid var(--paper-line);
+    }
+
+    .ticket::before,
+    .ticket::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 15px;
+      background-image: radial-gradient(circle at 10px 50%, var(--punch-bg, var(--paper)) 7px, transparent 7.5px);
+      background-size: 20px 15px;
+      background-repeat: repeat-x;
+      background-position: center;
+    }
+
+    .ticket::before {
+      top: -1px;
+      transform: translateY(-50%);
+    }
+
+    .ticket::after {
+      bottom: -1px;
+      transform: translateY(50%);
+    }
+
+    .tear-line {
+      border-top: 1.5px dashed var(--paper-line);
+    }
+
+    /* ---------- Reveal on scroll ---------- */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      filter: blur(4px);
+      transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1), filter .7s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    .reveal.show {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal {
+        opacity: 1;
+        transform: none;
+        filter: none;
+        transition: none;
+      }
+    }
+
+    /* ---------- Nav scroll state ---------- */
+    #nav {
+      transition: background .3s ease, box-shadow .3s ease, border-color .3s ease;
+    }
+
+    #nav.scrolled {
+      background: rgba(248, 245, 238, 0.92);
+      box-shadow: 0 8px 30px rgba(18, 24, 31, 0.08);
+      border-color: var(--paper-line);
+    }
+
+    .stitch {
+      background-image: repeating-linear-gradient(90deg, var(--paper-line) 0 8px, transparent 8px 16px);
+      height: 1px;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+      transition: transform .25s ease, background .25s ease, box-shadow .25s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--gold-dark);
+      box-shadow: 0 12px 24px -8px rgba(182, 135, 42, .55);
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--paper-line);
+      color: var(--ink);
+      transition: border-color .25s ease, background .25s ease, transform .25s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--ink);
+      background: white;
+      transform: translateY(-2px);
+    }
+
+    .chip {
+      border: 1px solid var(--paper-line);
+      background: rgba(255, 255, 255, .6);
+    }
+
+    .card-hover {
+      transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease, border-color .35s ease;
+    }
+
+    .card-hover:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 24px 48px -20px rgba(18, 24, 31, .18);
+      border-color: rgba(18, 24, 31, .18);
+    }
+
+    .stat-flip {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .accordion-icon {
+      transition: transform .3s ease;
+    }
+
+    .faq-open .accordion-icon {
+      transform: rotate(45deg);
+    }
+
+    .faq-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height .4s ease, padding .4s ease;
+    }
+
+    .sparkline-path {
+      stroke-dasharray: 300;
+      stroke-dashoffset: 300;
+      animation: draw 1.6s ease forwards .3s;
+    }
+
+    @keyframes draw {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .pulse-dot {
+      box-shadow: 0 0 0 0 rgba(31, 95, 78, .5);
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(31, 95, 78, .45);
+      }
+
+      70% {
+        box-shadow: 0 0 0 8px rgba(31, 95, 78, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(31, 95, 78, 0);
+      }
+    }
+
+    .hero-tape {
+      animation: floatTape 6s ease-in-out infinite;
+    }
+
+    @keyframes floatTape {
+
+      0%,
+      100% {
+        transform: rotate(2.5deg) translateY(0);
+      }
+
+      50% {
+        transform: rotate(2.5deg) translateY(-10px);
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--paper-dim);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--ink-soft);
+      border-radius: 6px;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--gold-dark);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ================= NAV ================= -->
+  <header id="nav" class="fixed top-0 left-0 w-full z-50 border-b border-transparent">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="flex items-center justify-between h-20">
+
+        <a href="#" class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-[var(--ink)] flex items-center justify-center text-[var(--paper)] font-mono font-bold text-sm">EB</div>
+          <div class="leading-tight">
+            <p class="font-display font-semibold text-[17px] text-[var(--ink)]">EB SmartInventory</p>
+            <p class="text-[11px] tracking-wide text-[var(--muted)] font-mono uppercase">Live Business Ledger</p>
+          </div>
+        </a>
+
+        <nav class="hidden lg:flex items-center gap-9 text-[14px] font-medium text-[var(--ink)]/80">
+          <a href="#features" class="hover:text-[var(--gold-dark)] transition">Modules</a>
+          <a href="#dashboard" class="hover:text-[var(--gold-dark)] transition">Dashboard</a>
+          <a href="#products" class="hover:text-[var(--gold-dark)] transition">Catalog</a>
+          <a href="#pricing" class="hover:text-[var(--gold-dark)] transition">Pricing</a>
+          <a href="#faq" class="hover:text-[var(--gold-dark)] transition">FAQ</a>
+        </nav>
+
+        <div class="hidden md:flex items-center gap-3">
+          <a href="../login.php" class="px-5 py-2.5 rounded-full text-[14px] font-medium text-[var(--ink)]/80 hover:text-[var(--ink)] transition">Log in</a>
+          <a href="../register.php" class="btn-primary px-5 py-2.5 rounded-full text-[14px] font-semibold">Start free</a>
+        </div>
+
+        <button id="menuBtn" aria-label="Toggle menu" aria-expanded="false" class="lg:hidden text-[var(--ink)] w-9 h-9 flex flex-col items-center justify-center gap-[5px]">
+          <span class="block w-6 h-[1.5px] bg-current"></span>
+          <span class="block w-6 h-[1.5px] bg-current"></span>
+          <span class="block w-4 h-[1.5px] bg-current self-end"></span>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileMenu" class="hidden lg:hidden bg-[var(--paper)] border-t border-[var(--paper-line)]">
+      <div class="flex flex-col p-6 gap-1 text-[15px]">
+        <a href="#features" class="py-3 border-b border-[var(--paper-line)]">Modules</a>
+        <a href="#dashboard" class="py-3 border-b border-[var(--paper-line)]">Dashboard</a>
+        <a href="#products" class="py-3 border-b border-[var(--paper-line)]">Catalog</a>
+        <a href="#pricing" class="py-3 border-b border-[var(--paper-line)]">Pricing</a>
+        <a href="#faq" class="py-3 border-b border-[var(--paper-line)]">FAQ</a>
+        <a href="../login.php" class="btn-ghost flex-1 text-center py-3 rounded-full font-medium">
+          Log in
+        </a>
+
+        <a href="../register.php" class="btn-primary flex-1 text-center py-3 rounded-full font-semibold">
+          Start free
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= HERO ================= -->
+  <section class="relative pt-40 pb-28 overflow-hidden bg-[var(--ink)] text-[var(--paper)]">
+
+    <div class="absolute inset-0 pointer-events-none opacity-[0.06]"
+      style="background-image:repeating-linear-gradient(0deg, white 0 1px, transparent 1px 34px);"></div>
+    <div class="absolute -top-32 -right-32 w-[520px] h-[520px] bg-[var(--gold)]/10 blur-[160px] rounded-full pointer-events-none"></div>
+    <div class="absolute bottom-0 left-0 w-[420px] h-[420px] bg-[var(--forest)]/20 blur-[160px] rounded-full pointer-events-none"></div>
+
+    <div class="relative max-w-7xl mx-auto px-6 grid lg:grid-cols-[1.15fr_.85fr] gap-16 items-center">
+
+      <div class="reveal">
+        <div class="chip inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[12.5px] font-mono tracking-wide uppercase text-[var(--paper)]/80 border-white/15 bg-white/5">
+          <span class="w-1.5 h-1.5 rounded-full bg-[var(--gold)] pulse-dot"></span>
+          Built for market-floor speed
+        </div>
+
+        <h1 class="font-display mt-8 text-[42px] leading-[1.08] sm:text-6xl lg:text-[68px] font-medium tracking-tight">
+          Every sale,<br>
+          every stock count,<br>
+          <span class="italic font-light text-[var(--gold)]">on one ledger.</span>
+        </h1>
+
+        <p class="mt-8 text-[17px] leading-relaxed text-[var(--paper)]/70 max-w-xl">
+          SmartInventory replaces the notebook and the spreadsheet with one live view of stock, sales and suppliers — built for shops that move fast and can't afford to lose count.
+        </p>
+
+        <div class="mt-10 flex flex-col sm:flex-row gap-4">
+          <a href="../admin/dashboard.php" class="btn-primary px-8 py-4 rounded-full font-semibold text-[15px] text-center">
+            Launch dashboard →
+          </a>
+          <a href="#features" class="px-8 py-4 rounded-full font-semibold text-[15px] text-center border border-white/20 hover:border-white/50 hover:bg-white/5 transition">
+            See how it works
+          </a>
+        </div>
+
+        <div class="mt-12 flex items-center gap-6 text-[13px] font-mono text-[var(--paper)]/50 uppercase tracking-wide">
+          <span>No card required</span>
+          <span class="w-1 h-1 rounded-full bg-white/30"></span>
+          <span>Setup in minutes</span>
+          <span class="w-1 h-1 rounded-full bg-white/30"></span>
+          <span>FCFA native</span>
+        </div>
+      </div>
+
+      <!-- RECEIPT / TICKET MOCKUP -->
+      <div class="reveal relative flex justify-center lg:justify-end" style="transition-delay:.15s">
+        <div class="hero-tape ticket rounded-sm p-6 w-full max-w-[340px] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.5)]"
+          style="--card-bg:#FCFAF4; --punch-bg:var(--ink); transform:rotate(2.5deg);">
+
+          <div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-wide text-[var(--muted)]">
+            <span>Ledger receipt</span>
+            <span id="clock">— live —</span>
+          </div>
+
+          <div class="tear-line mt-4 pt-4">
+            <div class="flex items-baseline justify-between">
+              <span class="text-[13px] text-[var(--muted)]">Today's revenue</span>
+              <span class="font-mono font-semibold text-lg stat-flip" data-count="482500" data-suffix=" FCFA">0 FCFA</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-3">
+              <span class="text-[13px] text-[var(--muted)]">Orders closed</span>
+              <span class="font-mono font-semibold text-lg stat-flip" data-count="63">0</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-3">
+              <span class="text-[13px] text-[var(--muted)]">Units in stock</span>
+              <span class="font-mono font-semibold text-lg stat-flip" data-count="2140">0</span>
+            </div>
+          </div>
+
+          <div class="tear-line mt-5 pt-5">
+            <svg viewBox="0 0 300 70" class="w-full h-16">
+              <polyline class="sparkline-path" points="0,55 30,48 60,50 90,32 120,38 150,20 180,26 210,10 240,18 270,6 300,12"
+                fill="none" stroke="#1F5F4E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <div class="flex items-center gap-2 mt-4 text-[11px] font-mono text-[var(--forest)]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--forest)] pulse-dot"></span>
+            All systems synced
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="max-w-7xl mx-auto px-6 mt-20">
+      <div class="barcode dark">
+        <span style="width:2px"></span><span style="width:5px"></span><span style="width:1px"></span><span style="width:3px"></span><span style="width:1px"></span><span style="width:6px"></span><span style="width:2px"></span><span style="width:1px"></span><span style="width:4px"></span><span style="width:2px"></span><span style="width:1px"></span><span style="width:3px"></span><span style="width:5px"></span><span style="width:1px"></span><span style="width:2px"></span><span style="width:4px"></span><span style="width:1px"></span><span style="width:2px"></span><span style="width:6px"></span><span style="width:1px"></span><span style="width:3px"></span><span style="width:2px"></span><span style="width:1px"></span><span style="width:5px"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEATURES ================= -->
+  <section id="features" class="py-28 px-6 max-w-7xl mx-auto">
+
+    <div class="reveal max-w-2xl">
+      <p class="font-mono text-[12.5px] uppercase tracking-widest text-[var(--gold-dark)] font-semibold">Modules</p>
+      <h2 class="font-display mt-4 text-4xl md:text-5xl font-medium text-[var(--ink)]">
+        Three systems. One ledger.
+      </h2>
+      <p class="mt-5 text-[var(--muted)] text-[17px] leading-relaxed">
+        Stock, sales and alerts stop living in separate notebooks and start updating each other in real time.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6 mt-14">
+
+      <a href="app/sales.html" class="reveal card-hover ticket rounded-sm p-8 block" style="--card-bg:white; --punch-bg:var(--paper); transition-delay:.05s">
+        <div class="w-11 h-11 rounded-full bg-[var(--forest-soft)] flex items-center justify-center text-[var(--forest)]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 12h4l3 8 4-16 3 8h4" />
+          </svg>
+        </div>
+        <h3 class="font-display font-semibold text-xl mt-6 text-[var(--ink)]">Sales integration</h3>
+        <p class="text-[var(--muted)] text-[15px] mt-3 leading-relaxed">
+          Every transaction updates stock automatically, so revenue and remaining units always agree.
+        </p>
+        <div class="text-[13px] font-mono text-[var(--forest)] mt-6 font-medium">Enter module →</div>
+      </a>
+
+      <a href="app/analytics.html" class="reveal card-hover ticket rounded-sm p-8 block" style="--card-bg:white; --punch-bg:var(--paper); transition-delay:.12s">
+        <div class="w-11 h-11 rounded-full bg-[var(--gold)]/15 flex items-center justify-center text-[var(--gold-dark)]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 20V10M12 20V4M20 20v-7" />
+          </svg>
+        </div>
+        <h3 class="font-display font-semibold text-xl mt-6 text-[var(--ink)]">Analytics dashboard</h3>
+        <p class="text-[var(--muted)] text-[15px] mt-3 leading-relaxed">
+          See which products move, which sit still, and where the week's revenue actually came from.
+        </p>
+        <div class="text-[13px] font-mono text-[var(--gold-dark)] mt-6 font-medium">Enter module →</div>
+      </a>
+
+      <a href="app/alerts.html" class="reveal card-hover ticket rounded-sm p-8 block" style="--card-bg:white; --punch-bg:var(--paper); transition-delay:.19s">
+        <div class="w-11 h-11 rounded-full bg-[var(--rust-soft)] flex items-center justify-center text-[var(--rust)]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 4v9M12 21a2 2 0 002-2H10a2 2 0 002 2zM5 17h14l-1.5-2.5a6 6 0 01-.9-3.2V9a4.6 4.6 0 00-9.2 0v2.3a6 6 0 01-.9 3.2L5 17z" />
+          </svg>
+        </div>
+        <h3 class="font-display font-semibold text-xl mt-6 text-[var(--ink)]">Smart alerts</h3>
+        <p class="text-[var(--muted)] text-[15px] mt-3 leading-relaxed">
+          Low stock and stockouts surface the moment they happen — not at the end-of-month count.
+        </p>
+        <div class="text-[13px] font-mono text-[var(--rust)] mt-6 font-medium">Enter module →</div>
+      </a>
+
+    </div>
+  </section>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="dashboard" class="py-28 px-6 bg-[var(--paper-dim)] border-y border-[var(--paper-line)]">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="reveal text-center max-w-2xl mx-auto">
+        <p class="font-mono text-[12.5px] uppercase tracking-widest text-[var(--gold-dark)] font-semibold">Live view</p>
+        <h2 class="font-display mt-4 text-4xl md:text-5xl font-medium text-[var(--ink)]">
+          The business dashboard
+        </h2>
+        <p class="mt-5 text-[var(--muted)] text-[17px] leading-relaxed">
+          One screen, refreshed continuously — inventory, sales and system health side by side.
+        </p>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6 mt-14">
+
+        <!-- INVENTORY -->
+        <div class="reveal ticket rounded-sm p-7" style="--card-bg:white; --punch-bg:var(--paper-dim); transition-delay:.05s">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-display font-semibold text-[17px] text-[var(--ink)]">Inventory status</h3>
+            <span class="w-2 h-2 rounded-full bg-[var(--forest)] pulse-dot"></span>
+          </div>
+          <div class="space-y-4 text-[14px] font-mono">
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Total products</span><span class="font-semibold text-[var(--ink)]">1,248</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Low stock</span><span class="font-semibold text-[var(--rust)]">14</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Out of stock</span><span class="font-semibold text-[var(--ink)]">3</span></div>
+          </div>
+          <div class="h-1.5 bg-[var(--paper-dim)] rounded-full overflow-hidden mt-5">
+            <div class="h-full bg-[var(--gold)] rounded-full" style="width:82%"></div>
+          </div>
+          <p class="text-[11px] text-[var(--muted)] mt-2 font-mono">82% of catalog healthy</p>
+        </div>
+
+        <!-- SALES -->
+        <div class="reveal ticket rounded-sm p-7" style="--card-bg:white; --punch-bg:var(--paper-dim); transition-delay:.12s">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-display font-semibold text-[17px] text-[var(--ink)]">Sales performance</h3>
+            <span class="w-2 h-2 rounded-full bg-[var(--forest)] pulse-dot"></span>
+          </div>
+          <div class="space-y-4 text-[14px] font-mono">
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Today's revenue</span><span class="font-semibold text-[var(--forest)]">482,500 FCFA</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">This week</span><span class="font-semibold text-[var(--forest)]">2,910,000 FCFA</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Orders</span><span class="font-semibold text-[var(--ink)]">63</span></div>
+          </div>
+          <div class="h-16 flex items-end gap-1.5 mt-5">
+            <div class="flex-1 bg-[var(--forest)]/25 rounded-t" style="height:35%"></div>
+            <div class="flex-1 bg-[var(--forest)]/40 rounded-t" style="height:55%"></div>
+            <div class="flex-1 bg-[var(--forest)]/55 rounded-t" style="height:40%"></div>
+            <div class="flex-1 bg-[var(--forest)]/70 rounded-t" style="height:75%"></div>
+            <div class="flex-1 bg-[var(--forest)] rounded-t" style="height:95%"></div>
+          </div>
+        </div>
+
+        <!-- SYSTEM -->
+        <div class="reveal ticket rounded-sm p-7" style="--card-bg:white; --punch-bg:var(--paper-dim); transition-delay:.19s">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-display font-semibold text-[17px] text-[var(--ink)]">System health</h3>
+            <span class="w-2 h-2 rounded-full bg-[var(--forest)] pulse-dot"></span>
+          </div>
+          <div class="space-y-4 text-[14px] font-mono">
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">API status</span><span class="font-semibold text-[var(--forest)]">Online</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Database</span><span class="font-semibold text-[var(--forest)]">Stable</span></div>
+            <div class="flex justify-between"><span class="text-[var(--muted)] font-sans">Latency</span><span class="font-semibold text-[var(--ink)]">38ms</span></div>
+          </div>
+          <div class="flex items-center gap-2 mt-6 text-[12px] font-mono text-[var(--muted)]">
+            <span class="w-1.5 h-1.5 bg-[var(--forest)] rounded-full pulse-dot"></span>
+            All systems operational
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PRODUCT CATALOG ================= -->
+  <section id="products" class="py-28 px-6">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="reveal max-w-2xl">
+        <p class="font-mono text-[12.5px] uppercase tracking-widest text-[var(--gold-dark)] font-semibold">Catalog</p>
+        <h2 class="font-display mt-4 text-4xl md:text-5xl font-medium text-[var(--ink)]">
+          Every product, in order.
+        </h2>
+        <p class="mt-5 text-[var(--muted)] text-[17px] leading-relaxed">
+          Search, filter and edit your catalog without leaving the page.
+        </p>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="reveal bg-white rounded-sm border border-[var(--paper-line)] shadow-sm p-5 mt-12">
+        <div class="flex flex-col lg:flex-row gap-3">
+          <div class="flex-1 relative">
+            <svg class="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.3-4.3" />
+            </svg>
+            <input type="text" placeholder="Search by product, SKU or barcode…"
+              class="w-full rounded-sm border border-[var(--paper-line)] pl-11 pr-4 py-3 text-[14.5px] focus:outline-none focus:border-[var(--ink)] transition">
+          </div>
+          <select class="rounded-sm border border-[var(--paper-line)] px-4 py-3 text-[14.5px] bg-white">
+            <option>All categories</option>
+            <option>Electronics</option>
+            <option>Food</option>
+            <option>Fashion</option>
+            <option>Office supplies</option>
+          </select>
+          <button class="btn-primary px-7 py-3 rounded-sm font-semibold text-[14.5px] whitespace-nowrap">+ New product</button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="reveal mt-6 overflow-x-auto rounded-sm border border-[var(--paper-line)] bg-white">
+        <table class="w-full text-left min-w-[720px]">
+          <thead class="bg-[var(--paper-dim)]">
+            <tr class="text-[12.5px] uppercase tracking-wide font-mono text-[var(--muted)]">
+              <th class="px-6 py-4 font-medium">Product</th>
+              <th class="px-6 py-4 font-medium">Category</th>
+              <th class="px-6 py-4 font-medium">Stock</th>
+              <th class="px-6 py-4 font-medium">Price</th>
+              <th class="px-6 py-4 font-medium">Status</th>
+              <th class="px-6 py-4 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--paper-line)]">
+            <tr class="hover:bg-[var(--paper)] transition">
+              <td class="px-6 py-5">
+                <div class="flex items-center gap-4">
+                  <div class="w-11 h-11 rounded-sm bg-[var(--forest-soft)] flex items-center justify-center text-[var(--forest)] font-mono font-semibold text-[13px]">IP</div>
+                  <div>
+                    <p class="font-semibold text-[var(--ink)] text-[14.5px]">iPhone 15 Pro</p>
+                    <p class="text-[12.5px] text-[var(--muted)] font-mono">SKU IP-001</p>
+                  </div>
+                </div>
+              </td>
+              <td class="text-[var(--muted)] text-[14.5px]">Electronics</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-[var(--forest-soft)] text-[var(--forest)] text-[12.5px] font-mono font-semibold">12 units</span></td>
+              <td class="font-mono font-semibold text-[14.5px]">750,000 FCFA</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-[var(--forest-soft)] text-[var(--forest)] text-[12.5px] font-medium">Active</span></td>
+              <td class="text-right pr-6">
+                <button class="px-3 py-1.5 text-[var(--ink)]/70 hover:text-[var(--ink)] text-[13px] font-medium">Edit</button>
+                <button class="px-3 py-1.5 text-[var(--rust)] hover:text-[var(--rust)]/80 text-[13px] font-medium">Delete</button>
+              </td>
+            </tr>
+            <tr class="hover:bg-[var(--paper)] transition">
+              <td class="px-6 py-5">
+                <div class="flex items-center gap-4">
+                  <div class="w-11 h-11 rounded-sm bg-[var(--gold)]/15 flex items-center justify-center text-[var(--gold-dark)] font-mono font-semibold text-[13px]">NK</div>
+                  <div>
+                    <p class="font-semibold text-[var(--ink)] text-[14.5px]">Nike Air Max</p>
+                    <p class="text-[12.5px] text-[var(--muted)] font-mono">SKU NK-015</p>
+                  </div>
+                </div>
+              </td>
+              <td class="text-[var(--muted)] text-[14.5px]">Fashion</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-[var(--rust-soft)] text-[var(--rust)] text-[12.5px] font-mono font-semibold">5 units</span></td>
+              <td class="font-mono font-semibold text-[14.5px]">68,000 FCFA</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-[var(--forest-soft)] text-[var(--forest)] text-[12.5px] font-medium">Active</span></td>
+              <td class="text-right pr-6">
+                <button class="px-3 py-1.5 text-[var(--ink)]/70 hover:text-[var(--ink)] text-[13px] font-medium">Edit</button>
+                <button class="px-3 py-1.5 text-[var(--rust)] hover:text-[var(--rust)]/80 text-[13px] font-medium">Delete</button>
+              </td>
+            </tr>
+            <tr class="hover:bg-[var(--paper)] transition">
+              <td class="px-6 py-5">
+                <div class="flex items-center gap-4">
+                  <div class="w-11 h-11 rounded-sm bg-[var(--ink)]/10 flex items-center justify-center text-[var(--ink)] font-mono font-semibold text-[13px]">RC</div>
+                  <div>
+                    <p class="font-semibold text-[var(--ink)] text-[14.5px]">Rice, 25kg bag</p>
+                    <p class="text-[12.5px] text-[var(--muted)] font-mono">SKU RC-204</p>
+                  </div>
+                </div>
+              </td>
+              <td class="text-[var(--muted)] text-[14.5px]">Food</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-[12.5px] font-mono font-semibold">0 units</span></td>
+              <td class="font-mono font-semibold text-[14.5px]">15,500 FCFA</td>
+              <td><span class="px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-[12.5px] font-medium">Out of stock</span></td>
+              <td class="text-right pr-6">
+                <button class="px-3 py-1.5 text-[var(--ink)]/70 hover:text-[var(--ink)] text-[13px] font-medium">Edit</button>
+                <button class="px-3 py-1.5 text-[var(--rust)] hover:text-[var(--rust)]/80 text-[13px] font-medium">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Bottom features -->
+      <div class="grid md:grid-cols-4 gap-5 mt-10">
+        <div class="reveal p-6 rounded-sm border border-[var(--paper-line)] bg-white">
+          <h4 class="font-display font-semibold text-[var(--ink)]">Add products</h4>
+          <p class="mt-2 text-[13.5px] text-[var(--muted)] leading-relaxed">Register items with SKU, barcode, pricing and stock in one form.</p>
+        </div>
+        <div class="reveal p-6 rounded-sm border border-[var(--paper-line)] bg-white" style="transition-delay:.06s">
+          <h4 class="font-display font-semibold text-[var(--ink)]">Categories</h4>
+          <p class="mt-2 text-[13.5px] text-[var(--muted)] leading-relaxed">Group products so the catalog stays legible as it grows.</p>
+        </div>
+        <div class="reveal p-6 rounded-sm border border-[var(--paper-line)] bg-white" style="transition-delay:.12s">
+          <h4 class="font-display font-semibold text-[var(--ink)]">Stock tracking</h4>
+          <p class="mt-2 text-[13.5px] text-[var(--muted)] leading-relaxed">Watch availability update in real time as sales come in.</p>
+        </div>
+        <div class="reveal p-6 rounded-sm border border-[var(--paper-line)] bg-white" style="transition-delay:.18s">
+          <h4 class="font-display font-semibold text-[var(--ink)]">Instant search</h4>
+          <p class="mt-2 text-[13.5px] text-[var(--muted)] leading-relaxed">Find anything by name, SKU or barcode in under a second.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= PRICING ================= -->
+  <section id="pricing" class="py-28 px-6 bg-[var(--ink)] text-[var(--paper)]">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="reveal text-center max-w-2xl mx-auto">
+        <p class="font-mono text-[12.5px] uppercase tracking-widest text-[var(--gold)] font-semibold">Pricing</p>
+        <h2 class="font-display mt-4 text-4xl md:text-5xl font-medium">Priced like a shop, not a startup.</h2>
+        <p class="mt-5 text-[var(--paper)]/60 text-[17px] leading-relaxed">Start free. Upgrade only when the till says you've outgrown it.</p>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6 mt-16 items-start">
+
+        <!-- Starter -->
+        <div class="reveal ticket rounded-sm p-8" style="--card-bg:#1B222C; --punch-bg:var(--ink); transition-delay:.05s">
+          <h3 class="font-display font-semibold text-xl">Starter</h3>
+          <p class="text-[var(--paper)]/55 mt-2 text-[14.5px]">For small shops getting started.</p>
+          <div class="mt-8 flex items-baseline gap-1">
+            <span class="font-mono text-4xl font-bold">Free</span>
+          </div>
+          <div class="tear-line mt-6 pt-6" style="border-color:rgba(255,255,255,.12)">
+            <ul class="space-y-3 text-[14.5px] text-[var(--paper)]/80">
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Up to 100 products</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Inventory tracking</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Basic reporting</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Supplier management</li>
+            </ul>
+          </div>
+          <a href="./js/crendentials/register.html" class="mt-8 block text-center py-3.5 rounded-sm border border-white/20 hover:bg-white/5 transition font-semibold text-[14.5px]">Start free</a>
+        </div>
+
+        <!-- Pro -->
+        <div class="reveal ticket rounded-sm p-8 lg:-translate-y-4 relative" style="--card-bg:#FCFAF4; --punch-bg:var(--ink); transition-delay:.12s">
+          <div class="absolute -top-3 left-8 bg-[var(--gold)] text-[var(--ink)] text-[11.5px] font-mono font-bold uppercase tracking-wide px-3 py-1 rounded-full">Most chosen</div>
+          <h3 class="font-display font-semibold text-xl text-[var(--ink)]">Pro</h3>
+          <p class="text-[var(--muted)] mt-2 text-[14.5px]">For shops ready to grow.</p>
+          <div class="mt-8 flex items-baseline gap-1 text-[var(--ink)]">
+            <span class="font-mono text-4xl font-bold">18,000</span>
+            <span class="text-[var(--muted)] text-[14.5px]">FCFA/mo</span>
+          </div>
+          <div class="tear-line mt-6 pt-6">
+            <ul class="space-y-3 text-[14.5px] text-[var(--ink)]/80">
+              <li class="flex gap-3"><span class="text-[var(--gold-dark)]">＋</span>Unlimited products</li>
+              <li class="flex gap-3"><span class="text-[var(--gold-dark)]">＋</span>Sales integration</li>
+              <li class="flex gap-3"><span class="text-[var(--gold-dark)]">＋</span>Advanced analytics</li>
+              <li class="flex gap-3"><span class="text-[var(--gold-dark)]">＋</span>Smart alerts</li>
+              <li class="flex gap-3"><span class="text-[var(--gold-dark)]">＋</span>Multi-user access</li>
+            </ul>
+          </div>
+          <a href="./js/crendentials/register.html" class="btn-primary mt-8 block text-center py-3.5 rounded-sm font-semibold text-[14.5px]">Start 14-day trial</a>
+        </div>
+
+        <!-- Enterprise -->
+        <div class="reveal ticket rounded-sm p-8" style="--card-bg:#1B222C; --punch-bg:var(--ink); transition-delay:.19s">
+          <h3 class="font-display font-semibold text-xl">Enterprise</h3>
+          <p class="text-[var(--paper)]/55 mt-2 text-[14.5px]">For chains and custom needs.</p>
+          <div class="mt-8 flex items-baseline gap-1">
+            <span class="font-mono text-4xl font-bold">Custom</span>
+          </div>
+          <div class="tear-line mt-6 pt-6" style="border-color:rgba(255,255,255,.12)">
+            <ul class="space-y-3 text-[14.5px] text-[var(--paper)]/80">
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Dedicated support</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>API access</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Custom integrations</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Advanced security</li>
+              <li class="flex gap-3"><span class="text-[var(--gold)]">＋</span>Unlimited users</li>
+            </ul>
+          </div>
+          <a href="contact.html" class="mt-8 block text-center py-3.5 rounded-sm border border-white/20 hover:bg-white/5 transition font-semibold text-[14.5px]">Contact sales</a>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section id="faq" class="py-28 px-6">
+    <div class="max-w-3xl mx-auto">
+
+      <div class="reveal text-center">
+        <p class="font-mono text-[12.5px] uppercase tracking-widest text-[var(--gold-dark)] font-semibold">Questions</p>
+        <h2 class="font-display mt-4 text-4xl md:text-5xl font-medium text-[var(--ink)]">Before you start</h2>
+      </div>
+
+      <div class="space-y-4 mt-14">
+
+        <div class="faq-item reveal rounded-sm border border-[var(--paper-line)] bg-white overflow-hidden">
+          <button class="faq-btn w-full flex justify-between items-center gap-4 p-6 text-left">
+            <span class="font-semibold text-[var(--ink)] text-[15.5px]">What is SmartInventory?</span>
+            <span class="accordion-icon text-[var(--gold-dark)] text-2xl leading-none font-light">+</span>
+          </button>
+          <div class="faq-content px-6 text-[var(--muted)] text-[15px] leading-relaxed">
+            <p class="pb-6">A live ledger for your shop — it tracks stock, sales and suppliers in one place so nothing has to be counted twice.</p>
+          </div>
+        </div>
+
+        <div class="faq-item reveal rounded-sm border border-[var(--paper-line)] bg-white overflow-hidden" style="transition-delay:.05s">
+          <button class="faq-btn w-full flex justify-between items-center gap-4 p-6 text-left">
+            <span class="font-semibold text-[var(--ink)] text-[15.5px]">Is my data secure?</span>
+            <span class="accordion-icon text-[var(--gold-dark)] text-2xl leading-none font-light">+</span>
+          </button>
+          <div class="faq-content px-6 text-[var(--muted)] text-[15px] leading-relaxed">
+            <p class="pb-6">Yes. Your business data is encrypted, access is role-based, and backups run automatically.</p>
+          </div>
+        </div>
+
+        <div class="faq-item reveal rounded-sm border border-[var(--paper-line)] bg-white overflow-hidden" style="transition-delay:.1s">
+          <button class="faq-btn w-full flex justify-between items-center gap-4 p-6 text-left">
+            <span class="font-semibold text-[var(--ink)] text-[15.5px]">Can I change plans later?</span>
+            <span class="accordion-icon text-[var(--gold-dark)] text-2xl leading-none font-light">+</span>
+          </button>
+          <div class="faq-content px-6 text-[var(--muted)] text-[15px] leading-relaxed">
+            <p class="pb-6">Anytime, from your account settings — upgrades and downgrades take effect immediately.</p>
+          </div>
+        </div>
+
+        <div class="faq-item reveal rounded-sm border border-[var(--paper-line)] bg-white overflow-hidden" style="transition-delay:.15s">
+          <button class="faq-btn w-full flex justify-between items-center gap-4 p-6 text-left">
+            <span class="font-semibold text-[var(--ink)] text-[15.5px]">Do you offer support?</span>
+            <span class="accordion-icon text-[var(--gold-dark)] text-2xl leading-none font-light">+</span>
+          </button>
+          <div class="faq-content px-6 text-[var(--muted)] text-[15px] leading-relaxed">
+            <p class="pb-6">Every plan includes email support. Pro and Enterprise get priority response times.</p>
+          </div>
+        </div>
+
+        <div class="faq-item reveal rounded-sm border border-[var(--paper-line)] bg-white overflow-hidden" style="transition-delay:.2s">
+          <button class="faq-btn w-full flex justify-between items-center gap-4 p-6 text-left">
+            <span class="font-semibold text-[var(--ink)] text-[15.5px]">How long does setup take?</span>
+            <span class="accordion-icon text-[var(--gold-dark)] text-2xl leading-none font-light">+</span>
+          </button>
+          <div class="faq-content px-6 text-[var(--muted)] text-[15px] leading-relaxed">
+            <p class="pb-6">Most shops create an account, import their catalog, and are tracking sales within minutes.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA BANNER ================= -->
+  <section class="px-6 pb-8">
+    <div class="reveal max-w-7xl mx-auto ticket rounded-sm px-10 py-16 text-center" style="--card-bg:var(--forest); --punch-bg:var(--paper);">
+      <h2 class="font-display text-3xl md:text-4xl font-medium text-white">Stop counting stock by hand.</h2>
+      <p class="mt-4 text-white/75 max-w-lg mx-auto">Set up your first product list in the next five minutes — no card, no commitment.</p>
+      <a href="" class="inline-block mt-8 bg-[var(--gold)] text-[var(--ink)] px-8 py-4 rounded-full font-semibold hover:bg-white transition">Create your ledger →</a>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="bg-[var(--ink)] text-[var(--paper)] pt-20 pb-8">
+    <div class="max-w-7xl mx-auto px-6">
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-10">
+
+        <div>
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 bg-[var(--gold)] rounded-lg flex items-center justify-center font-mono font-bold text-[var(--ink)] text-sm">EB</div>
+            <div>
+              <h3 class="font-display font-semibold text-lg">EB SmartInventory</h3>
+              <p class="text-[var(--paper)]/50 text-[12.5px] font-mono uppercase tracking-wide">Live Business Ledger</p>
+            </div>
+          </div>
+          <p class="text-[var(--paper)]/55 text-[14px] leading-relaxed">
+            Stock, sales, suppliers and business intelligence — kept in one ledger for modern shops.
+          </p>
+        </div>
+
+        <div>
+          <h4 class="font-semibold mb-4 text-[14.5px]">Product</h4>
+          <ul class="space-y-3 text-[var(--paper)]/55 text-[14px]">
+            <li><a href="#features" class="hover:text-[var(--gold)] transition">Modules</a></li>
+            <li><a href="#dashboard" class="hover:text-[var(--gold)] transition">Dashboard</a></li>
+            <li><a href="#pricing" class="hover:text-[var(--gold)] transition">Pricing</a></li>
+            <li><a href="#faq" class="hover:text-[var(--gold)] transition">FAQ</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="font-semibold mb-4 text-[14.5px]">Company</h4>
+          <ul class="space-y-3 text-[var(--paper)]/55 text-[14px]">
+            <li><a href="about.html" class="hover:text-[var(--gold)] transition">About us</a></li>
+            <li><a href="contact.html" class="hover:text-[var(--gold)] transition">Contact</a></li>
+            <li><a href="careers.html" class="hover:text-[var(--gold)] transition">Careers</a></li>
+            <li><a href="blog.html" class="hover:text-[var(--gold)] transition">Blog</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="font-semibold mb-4 text-[14.5px]">Legal</h4>
+          <ul class="space-y-3 text-[var(--paper)]/55 text-[14px]">
+            <li><a href="privacy.html" class="hover:text-[var(--gold)] transition">Privacy policy</a></li>
+            <li><a href="terms.html" class="hover:text-[var(--gold)] transition">Terms of service</a></li>
+            <li><a href="security.html" class="hover:text-[var(--gold)] transition">Security</a></li>
+            <li><a href="support.html" class="hover:text-[var(--gold)] transition">Support</a></li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div class="barcode dark mt-14 opacity-30">
+        <span style="width:2px"></span><span style="width:4px"></span><span style="width:1px"></span><span style="width:6px"></span><span style="width:2px"></span><span style="width:1px"></span><span style="width:3px"></span><span style="width:5px"></span><span style="width:1px"></span><span style="width:2px"></span><span style="width:4px"></span><span style="width:1px"></span><span style="width:3px"></span><span style="width:6px"></span><span style="width:1px"></span><span style="width:2px"></span>
+      </div>
+
+      <div class="mt-8 pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
+        <p class="text-[var(--paper)]/45 text-[13.5px] font-mono">© 2026 EB SmartInventory. All rights reserved.</p>
+        <div class="flex gap-6 text-[var(--paper)]/55 text-[14px]">
+          <a href="#" class="hover:text-[var(--gold)] transition">Facebook</a>
+          <a href="#" class="hover:text-[var(--gold)] transition">X</a>
+          <a href="#" class="hover:text-[var(--gold)] transition">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Mobile menu
+    const menuBtn = document.getElementById('menuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    menuBtn.addEventListener('click', () => {
+      const isOpen = !mobileMenu.classList.contains('hidden');
+      mobileMenu.classList.toggle('hidden');
+      menuBtn.setAttribute('aria-expanded', String(!isOpen));
+    });
+    mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+
+    // Nav scroll state
+    const nav = document.getElementById('nav');
+    window.addEventListener('scroll', () => {
+      nav.classList.toggle('scrolled', window.scrollY > 20);
+    });
+
+    // Scroll reveal
+    const revealEls = document.querySelectorAll('.reveal');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('show');
+          io.unobserve(entry.target);
+        }
+      });
+    }, {
+      threshold: 0.12
+    });
+    revealEls.forEach(el => io.observe(el));
+
+    // Animated stat counters
+    document.querySelectorAll('.stat-flip[data-count]').forEach(el => {
+      const target = parseInt(el.getAttribute('data-count'), 10);
+      const suffix = el.getAttribute('data-suffix') || '';
+      const duration = 1400;
+      let start = null;
+      const step = (ts) => {
+        if (!start) start = ts;
+        const progress = Math.min((ts - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const value = Math.floor(eased * target);
+        el.textContent = value.toLocaleString('en-US') + suffix;
+        if (progress < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+
+    // FAQ accordion
+    document.querySelectorAll('.faq-item').forEach(item => {
+      const btn = item.querySelector('.faq-btn');
+      const content = item.querySelector('.faq-content');
+      btn.addEventListener('click', () => {
+        const isOpen = item.classList.contains('faq-open');
+        document.querySelectorAll('.faq-item').forEach(other => {
+          other.classList.remove('faq-open');
+          other.querySelector('.faq-content').style.maxHeight = null;
+        });
+        if (!isOpen) {
+          item.classList.add('faq-open');
+          content.style.maxHeight = content.scrollHeight + 'px';
+        }
+      });
+    });
+
+    // Live clock label on hero ticket
+    const clockEl = document.getElementById('clock');
+    const updateClock = () => {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    };
+    updateClock();
+    setInterval(updateClock, 30000);
+  </script>
+
+</body>
+
+</html>
